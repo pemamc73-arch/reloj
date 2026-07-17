@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Acceso — Terminal</title>
+<style>
+  :root{
+    --bg:#F3F4F7;
+    --surface:#FFFFFF;
+    --surface-2:#EAEDF2;
+    --ink:#11151C;
+    --ink-soft:#5B6472;
+    --ink-faint:#9AA2AF;
+    --nav-bg:#0D1320;
+    --nav-bg-2:#131A2B;
+    --nav-ink:#B9C3D4;
+    --nav-ink-dim:#5C6B85;
+    --accent:#17E0C3;
+    --accent-ink:#04231F;
+    --accent-2:#FFB13D;
+    --danger:#FF5C6C;
+    --border:#E1E4EA;
+    --radius:14px;
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:var(--sans);
+    background:var(--bg);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:230px;
+    flex-shrink:0;
+    background:linear-gradient(180deg,var(--nav-bg),var(--nav-bg-2));
+    color:var(--nav-ink);
+    display:flex;
+    flex-direction:column;
+    padding:22px 14px;
+    position:sticky;
+    top:0;
+    height:100vh;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:6px 8px 22px 8px;
+    border-bottom:1px solid rgba(255,255,255,0.08);
+    margin-bottom:18px;
+  }
+  .brand-mark{
+    width:34px;height:34px;border-radius:9px;
+    background:var(--accent);
+    display:flex;align-items:center;justify-content:center;
+    flex-shrink:0;
+  }
+  .brand-mark svg{width:19px;height:19px;color:var(--accent-ink);}
+  .brand-text{line-height:1.15;}
+  .brand-text .t1{font-weight:700;font-size:14.5px;color:#fff;letter-spacing:.2px;}
+  .brand-text .t2{font-size:10.5px;color:var(--nav-ink-dim);font-family:var(--mono);letter-spacing:.6px;text-transform:uppercase;}
+
+  .nav{display:flex;flex-direction:column;gap:4px;flex:1;}
+  .nav-item{
+    display:flex;align-items:center;gap:11px;
+    padding:11px 12px;border-radius:10px;
+    cursor:pointer;color:var(--nav-ink);
+    font-size:13.5px;font-weight:600;
+    border:1px solid transparent;
+    transition:background .15s ease, color .15s ease;
+    user-select:none;
+  }
+  .nav-item svg{width:17px;height:17px;flex-shrink:0;opacity:.85;}
+  .nav-item .lbl-sub{display:block;font-size:10px;font-weight:500;color:var(--nav-ink-dim);font-family:var(--mono);margin-top:1px;}
+  .nav-item:hover{background:rgba(255,255,255,0.05);}
+  .nav-item.active{
+    background:rgba(23,224,195,0.12);
+    color:#fff;
+    border-color:rgba(23,224,195,0.35);
+  }
+  .nav-item.active svg{color:var(--accent);opacity:1;}
+
+  .conn-status{
+    margin-top:14px;padding:10px 12px;border-radius:10px;
+    background:rgba(255,255,255,0.04);
+    display:flex;align-items:center;gap:8px;
+    font-family:var(--mono);font-size:11px;color:var(--nav-ink-dim);
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-faint);flex-shrink:0;}
+  .dot.on{background:var(--accent);box-shadow:0 0 0 3px rgba(23,224,195,0.18);}
+  .dot.off{background:var(--danger);box-shadow:0 0 0 3px rgba(255,92,108,0.18);}
+
+  /* ---------- Main ---------- */
+  main{flex:1;min-width:0;padding:30px 34px 60px;}
+  .view{display:none;max-width:1100px;margin:0 auto;}
+  .view.active{display:block;animation:fadeUp .35s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+
+  .view-head{margin-bottom:24px;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent);font-weight:700;}
+  h1{font-size:25px;margin:4px 0 6px;letter-spacing:-.3px;}
+  .sub{color:var(--ink-soft);font-size:13.5px;max-width:560px;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr;}}
+
+  .card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);padding:20px;
+  }
+  .card h3{margin:0 0 3px;font-size:15px;}
+  .card .card-sub{font-size:12px;color:var(--ink-soft);margin-bottom:16px;}
+
+  label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin:12px 0 5px;}
+  label:first-of-type{margin-top:0;}
+  input[type=text],input[type=time],input[type=date],select{
+    width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--border);
+    background:var(--surface-2);font-size:13.5px;color:var(--ink);font-family:var(--sans);
+    outline:none;transition:border-color .15s;
+  }
+  input:focus,select:focus{border-color:var(--accent);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+  button{
+    font-family:var(--sans);cursor:pointer;border:none;border-radius:9px;
+    font-weight:700;font-size:13px;padding:10px 16px;transition:transform .1s ease, opacity .15s;
+  }
+  button:active{transform:scale(.97);}
+  .btn-primary{background:var(--ink);color:#fff;}
+  .btn-primary:hover{opacity:.88;}
+  .btn-accent{background:var(--accent);color:var(--accent-ink);}
+  .btn-accent:hover{opacity:.88;}
+  .btn-ghost{background:transparent;color:var(--ink-soft);border:1px solid var(--border);}
+  .btn-ghost:hover{background:var(--surface-2);}
+  .btn-danger-ghost{background:transparent;border:1px solid transparent;color:var(--ink-faint);padding:6px 8px;}
+  .btn-danger-ghost:hover{color:var(--danger);}
+  .btn-block{width:100%;margin-top:14px;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+
+  .list{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;}
+  .list-item{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:var(--surface-2);border-radius:9px;padding:9px 12px;
+  }
+  .list-item .li-main{font-size:13px;font-weight:600;}
+  .list-item .li-sub{font-size:11px;color:var(--ink-soft);font-family:var(--mono);}
+  .swatch{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:7px;}
+  .empty-hint{font-size:12px;color:var(--ink-faint);padding:10px 2px;}
+
+  /* file upload */
+  .upload-box{
+    display:flex;align-items:center;gap:14px;border:1.5px dashed var(--border);
+    border-radius:12px;padding:14px;margin-top:14px;cursor:pointer;background:var(--surface-2);
+  }
+  .upload-box:hover{border-color:var(--accent);}
+  .avatar{
+    width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--surface);
+    border:1px solid var(--border);flex-shrink:0;
+  }
+  .avatar-ph{
+    width:56px;height:56px;border-radius:50%;background:var(--nav-bg);color:var(--accent);
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;flex-shrink:0;font-family:var(--mono);
+  }
+  .upload-text{font-size:12.5px;color:var(--ink-soft);}
+  .upload-text b{color:var(--ink);display:block;font-size:13px;margin-bottom:2px;}
+
+  /* Badge / credencial */
+  .badge{
+    background:linear-gradient(155deg,var(--nav-bg) 0%, #1B2540 100%);
+    border-radius:16px;padding:18px;color:#fff;position:relative;overflow:hidden;
+  }
+  .badge::before{
+    content:"";position:absolute;top:0;left:0;right:0;height:5px;background:var(--stripe,var(--accent));
+  }
+  .badge-top{display:flex;gap:12px;align-items:center;}
+  .badge-photo{width:58px;height:58px;border-radius:12px;object-fit:cover;border:2px solid rgba(255,255,255,.15);flex-shrink:0;}
+  .badge-photo-ph{width:58px;height:58px;border-radius:12px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;color:var(--accent);flex-shrink:0;}
+  .badge-name{font-weight:700;font-size:15.5px;line-height:1.2;}
+  .badge-suc{font-size:11.5px;color:var(--nav-ink-dim);font-family:var(--mono);margin-top:2px;}
+  .perf{display:flex;gap:4px;margin:14px 0;}
+  .perf span{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.12);}
+  .badge-qr{background:#fff;border-radius:10px;padding:10px;display:flex;justify-content:center;}
+  .badge-id{font-family:var(--mono);font-size:10px;color:var(--nav-ink-dim);text-align:center;margin-top:8px;letter-spacing:.5px;}
+
+  /* Registro / camera */
+  .cam-wrap{
+    position:relative;background:#000;border-radius:16px;overflow:hidden;
+    aspect-ratio:4/3;max-width:520px;margin:0 auto;border:1px solid var(--border);
+  }
+  .cam-wrap video{width:100%;height:100%;object-fit:cover;display:block;}
+  .cam-idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--nav-ink-dim);gap:10px;}
+  .cam-idle svg{width:38px;height:38px;opacity:.5;}
+  .scan-line{
+    position:absolute;left:6%;right:6%;height:2px;background:var(--accent);
+    box-shadow:0 0 10px 2px var(--accent);top:10%;
+    animation:scan 2.1s ease-in-out infinite;display:none;
+  }
+  .cam-wrap.scanning .scan-line{display:block;}
+  @keyframes scan{0%{top:10%;}50%{top:88%;}100%{top:10%;}}
+  .frame-corners span{position:absolute;width:26px;height:26px;border:2.5px solid var(--accent);opacity:.85;}
+  .fc1{top:14px;left:14px;border-right:none;border-bottom:none;}
+  .fc2{top:14px;right:14px;border-left:none;border-bottom:none;}
+  .fc3{bottom:14px;left:14px;border-right:none;border-top:none;}
+  .fc4{bottom:14px;right:14px;border-left:none;border-top:none;}
+
+  .cam-controls{display:flex;gap:10px;justify-content:center;margin-top:16px;}
+  .scan-status{text-align:center;font-family:var(--mono);font-size:12px;color:var(--ink-soft);margin-top:12px;min-height:16px;}
+
+  .result-panel{
+    margin-top:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px;display:none;
+  }
+  .result-panel.show{display:block;animation:fadeUp .3s ease;}
+  .result-flex{display:flex;gap:16px;align-items:center;}
+  .result-check{width:44px;height:44px;border-radius:50%;background:rgba(23,224,195,.14);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .result-check svg{width:22px;height:22px;}
+  .result-photo{width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid var(--border);}
+  .result-name{font-weight:700;font-size:15px;}
+  .result-meta{font-size:12px;color:var(--ink-soft);font-family:var(--mono);margin-top:2px;}
+  .result-error .result-check{background:rgba(255,92,108,.14);color:var(--danger);}
+
+  /* Concentrado */
+  .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end;}
+  .filters .f-group{min-width:150px;}
+  .filters label{margin:0 0 5px;}
+  table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);}
+  thead th{
+    text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;
+    color:var(--ink-soft);background:var(--surface-2);padding:11px 14px;font-weight:700;
+  }
+  tbody td{padding:10px 14px;font-size:13px;border-top:1px solid var(--border);vertical-align:middle;}
+  tbody tr:hover{background:var(--surface-2);}
+  .t-photo{width:32px;height:32px;border-radius:8px;object-fit:cover;background:var(--surface-2);}
+  .t-photo-ph{width:32px;height:32px;border-radius:8px;background:var(--nav-bg);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:var(--mono);}
+  .tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-family:var(--mono);color:var(--ink-soft);}
+  .hora-cell{font-family:var(--mono);font-weight:600;}
+  .stat-row{display:flex;gap:12px;margin-bottom:16px;}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;flex:1;}
+  .stat .n{font-size:22px;font-weight:700;font-family:var(--mono);}
+  .stat .l{font-size:11px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.5px;}
+  .toolbar-right{margin-left:auto;display:flex;gap:8px;}
+
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px;}
+
+  .overlay-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  .face-hint{font-size:11.5px;margin-top:8px;font-family:var(--mono);}
+  .face-hint.ok{color:var(--accent);}
+  .face-hint.bad{color:var(--danger);}
+
+  .toggle-row{display:flex;gap:18px;justify-content:center;margin-top:14px;flex-wrap:wrap;}
+  .toggle-item{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-soft);font-weight:600;}
+  .switch{position:relative;width:36px;height:20px;flex-shrink:0;}
+  .switch input{opacity:0;width:0;height:0;}
+  .slider{position:absolute;cursor:pointer;inset:0;background:var(--border);border-radius:20px;transition:.15s;}
+  .slider::before{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;}
+  .switch input:checked + .slider{background:var(--accent);}
+  .switch input:checked + .slider::before{transform:translateX(16px);}
+
+  .method-tag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-family:var(--mono);font-weight:700;padding:3px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.4px;}
+  .method-tag.qr{background:rgba(23,224,195,.14);color:#0C8C7A;}
+  .method-tag.rostro{background:rgba(124,156,255,.16);color:#4A63C9;}
+
+  @media(max-width:820px){
+    body{flex-direction:column;}
+    .sidebar{width:100%;height:auto;position:sticky;top:0;flex-direction:row;align-items:center;padding:10px 12px;z-index:20;}
+    .brand{border:none;padding:0 10px 0 0;margin:0;}
+    .brand-text{display:none;}
+    .nav{flex-direction:row;flex:1;justify-content:space-around;}
+    .nav-item{flex-direction:column;gap:3px;font-size:10.5px;padding:7px 6px;text-align:center;}
+    .nav-item .lbl-sub{display:none;}
+    .conn-status{display:none;}
+    main{padding:18px 16px 40px;}
+    .row2{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    </div>
+    <div class="brand-text">
+      <div class="t1">Reloj Checador</div>
+      <div class="t2">control de acceso</div>
+    </div>
+  </div>
+
+  <div class="nav">
+    <div class="nav-item active" data-view="particiones">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+      <div><span>Particiones</span><span class="lbl-sub">sucursales · horarios</span></div>
+    </div>
+    <div class="nav-item" data-view="agregar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c0-3.6 2.5-6 5.5-6s5.5 2.4 5.5 6"/><path d="M18 8v5M15.5 10.5h5"/></svg>
+      <div><span>Agregar</span><span class="lbl-sub">nuevo empleado</span></div>
+    </div>
+    <div class="nav-item" data-view="registro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M20 8V6a2 2 0 0 0-2-2h-2M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="12" r="3.2"/></svg>
+      <div><span>Registro</span><span class="lbl-sub">cámara + QR</span></div>
+    </div>
+    <div class="nav-item" data-view="concentrado">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8a1 1 0 0 1 1 1v16l-5-3-5 3V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6M9 11h6"/></svg>
+      <div><span>Concentrado</span><span class="lbl-sub">bitácora en vivo</span></div>
+    </div>
+  </div>
+
+  <div class="conn-status"><span class="dot" id="connDot"></span><span id="connText">Conectando…</span></div>
+</nav>
+
+<main>
+
+  <!-- ================= PARTICIONES ================= -->
+  <section class="view active" id="view-particiones">
+    <div class="view-head">
+      <div class="eyebrow">01 · Particiones</div>
+      <h1>Sucursales y horarios</h1>
+      <div class="sub">Define las sucursales disponibles y los turnos de entrada/salida. Estos datos alimentan el formulario de alta de empleados.</div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Sucursales</h3>
+        <div class="card-sub">Se usan para clasificar empleados y filtrar el concentrado.</div>
+        <label>Nombre de la sucursal</label>
+        <input type="text" id="inpSucursal" placeholder="Ej. Sucursal Centro">
+        <button class="btn-primary btn-block" id="btnAddSucursal">Agregar sucursal</button>
+        <ul class="list" id="listSucursales"><li class="empty-hint">Aún no hay sucursales registradas.</li></ul>
+      </div>
+
+      <div class="card">
+        <h3>Horarios</h3>
+        <div class="card-sub">Turnos de referencia con hora de entrada y salida.</div>
+        <label>Nombre del turno</label>
+        <input type="text" id="inpTurno" placeholder="Ej. Turno matutino">
+        <div class="row2">
+          <div>
+            <label>Hora de entrada</label>
+            <input type="time" id="inpEntrada">
+          </div>
+          <div>
+            <label>Hora de salida</label>
+            <input type="time" id="inpSalida">
+          </div>
+        </div>
+        <button class="btn-primary btn-block" id="btnAddHorario">Agregar horario</button>
+        <ul class="list" id="listHorarios"><li class="empty-hint">Aún no hay horarios registrados.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= AGREGAR ================= -->
+  <section class="view" id="view-agregar">
+    <div class="view-head">
+      <div class="eyebrow">02 · Agregar</div>
+      <h1>Alta de empleado</h1>
+      <div class="sub">Captura nombre, sucursal y fotografía. Se genera automáticamente una credencial con código QR.</div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>Datos del empleado</h3>
+        <div class="card-sub">Todos los campos son obligatorios.</div>
+
+        <label>Nombre completo</label>
+        <input type="text" id="inpNombre" placeholder="Ej. Ana López Martínez">
+
+        <label>Sucursal</label>
+        <select id="inpSucursalSelect"><option value="">Selecciona una sucursal…</option></select>
+
+        <label>Fotografía</label>
+        <div class="upload-box" id="uploadBox">
+          <img class="avatar" id="avatarPreview" style="display:none;">
+          <div class="avatar-ph" id="avatarPh">?</div>
+          <div class="upload-text"><b>Subir foto</b>Selecciona una imagen desde el explorador de archivos</div>
+        </div>
+        <input type="file" id="inpFoto" accept="image/*" style="display:none;">
+        <div class="face-hint" id="faceHint"></div>
+
+        <button class="btn-accent btn-block" id="btnAddEmpleado">Registrar y generar credencial QR</button>
+        <div class="scan-status" id="agregarStatus"></div>
+      </div>
+
+      <div class="card">
+        <h3>Credencial generada</h3>
+        <div class="card-sub">Se genera al registrar al empleado. Puede descargarse el código QR.</div>
+        <div id="badgeContainer">
+          <div class="empty-hint">Aquí aparecerá la credencial con foto, nombre, sucursal y QR una vez que registres al empleado.</div>
+        </div>
+        <button class="btn-ghost btn-block" id="btnDownloadQR" style="display:none;">Descargar código QR</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h3>Empleados registrados</h3>
+      <div class="card-sub">Listado con foto, sucursal y credencial.</div>
+      <ul class="list" id="listEmpleados" style="max-height:340px;"><li class="empty-hint">Aún no hay empleados registrados.</li></ul>
+    </div>
+  </section>
+
+  <!-- ================= REGISTRO ================= -->
+  <section class="view" id="view-registro">
+    <div class="view-head">
+      <div class="eyebrow">03 · Registro</div>
+      <h1>Registro de acceso</h1>
+      <div class="sub">Activa la cámara del dispositivo y muestra el código QR de la credencial. El sistema identifica al empleado y muestra su fotografía guardada para verificación visual, registrando nombre, sucursal y hora de acceso.</div>
+    </div>
+
+    <div class="cam-wrap" id="camWrap">
+      <video id="video" playsinline muted></video>
+      <div class="cam-idle" id="camIdle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M20 8V6a2 2 0 0 0-2-2h-2M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="12" r="3.2"/></svg>
+        <span>Cámara apagada</span>
+      </div>
+      <div class="scan-line"></div>
+      <canvas class="overlay-canvas" id="overlayCanvas"></canvas>
+      <div class="frame-corners"><span class="fc1"></span><span class="fc2"></span><span class="fc3"></span><span class="fc4"></span></div>
+    </div>
+
+    <div class="cam-controls">
+      <button class="btn-accent" id="btnStartCam">Activar cámara</button>
+      <button class="btn-ghost" id="btnStopCam" style="display:none;">Detener cámara</button>
+    </div>
+    <div class="toggle-row">
+      <label class="toggle-item"><span class="switch"><input type="checkbox" id="toggleQR" checked><span class="slider"></span></span>Detectar QR</label>
+      <label class="toggle-item"><span class="switch"><input type="checkbox" id="toggleFace" checked><span class="slider"></span></span>Detectar rostro</label>
+    </div>
+    <div class="scan-status" id="scanStatus">Muestra el QR de un empleado o su rostro frente a la cámara.</div>
+
+    <div class="result-panel" id="resultPanel"></div>
+  </section>
+
+  <!-- ================= CONCENTRADO ================= -->
+  <section class="view" id="view-concentrado">
+    <div class="view-head">
+      <div class="eyebrow">04 · Concentrado</div>
+      <h1>Bitácora de accesos</h1>
+      <div class="sub">Nombre, sucursal y hora de acceso de cada empleado que pasó por la cámara, actualizado en tiempo real.</div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat"><div class="n" id="statTotal">0</div><div class="l">Registros totales</div></div>
+      <div class="stat"><div class="n" id="statHoy">0</div><div class="l">Registros hoy</div></div>
+      <div class="stat"><div class="n" id="statEmpleados">0</div><div class="l">Empleados dados de alta</div></div>
+    </div>
+
+    <div class="filters">
+      <div class="f-group">
+        <label>Sucursal</label>
+        <select id="filtSucursal"><option value="">Todas</option></select>
+      </div>
+      <div class="f-group">
+        <label>Fecha</label>
+        <input type="date" id="filtFecha">
+      </div>
+      <div class="f-group" style="min-width:180px;">
+        <label>Buscar por nombre</label>
+        <input type="text" id="filtNombre" placeholder="Nombre del empleado">
+      </div>
+      <div class="toolbar-right">
+        <button class="btn-ghost" id="btnLimpiarFiltros">Limpiar filtros</button>
+        <button class="btn-primary" id="btnExportCSV">Exportar CSV</button>
+      </div>
+    </div>
+
+    <table>
+      <thead><tr><th></th><th>Nombre</th><th>Sucursal</th><th>Fecha</th><th>Hora de acceso</th><th>Método</th></tr></thead>
+      <tbody id="tblConcentrado"><tr><td colspan="6" class="empty-hint">Aún no hay registros de acceso.</td></tr></tbody>
+    </table>
+  </section>
+
+</main>
+
+<!-- Firebase (compat) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.15.0/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/12.15.0/firebase-database-compat.min.js"></script>
+<!-- QR generate + QR scan -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
+<!-- Face detection + face descriptor/recognition -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/human/3.3.6/human.js"></script>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- Firebase init ---------------- */
+  const firebaseConfig = {
+    apiKey: "AIzaSyCvFWX1hprk82_IHKXkIMHk7q9gvZHVT5c",
+    authDomain: "reloj-9b529.firebaseapp.com",
+    databaseURL: "https://reloj-9b529-default-rtdb.firebaseio.com",
+    projectId: "reloj-9b529",
+    storageBucket: "reloj-9b529.firebasestorage.app",
+    messagingSenderId: "601206757810",
+    appId: "1:601206757810:web:3687e0318fa3256d2e2cab",
+    measurementId: "G-HKWY28VK9T"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  /* ---------------- Motor de reconocimiento facial (Human) ---------------- */
+  let human = null;
+  let faceEngineReady = false;
+  let faceEngineError = null; // se llena si algo falla, para poder mostrarlo en pantalla
+  const FACE_MATCH_THRESHOLD = 0.58; // similitud mínima (0-1) para considerar coincidencia
+
+  function buildHumanConfig(backend){
+    return {
+      backend: backend,
+      modelBasePath: "https://cdn.jsdelivr.net/npm/@vladmandic/human/models/",
+      face: {
+        enabled: true,
+        detector: { rotation: false, maxDetected: 1 },
+        mesh: { enabled: true },
+        description: { enabled: true },
+        iris: { enabled: false },
+        emotion: { enabled: false },
+        antispoof: { enabled: false },
+        liveness: { enabled: false }
+      },
+      body: { enabled: false },
+      hand: { enabled: false },
+      object: { enabled: false },
+      gesture: { enabled: false },
+      segmentation: { enabled: false }
+    };
+  }
+
+  function markFaceEngineReady(){
+    faceEngineReady = true;
+    faceEngineError = null;
+    console.log("[reconocimiento facial] motor listo, backend:", human.tf.getBackend());
+    const status = document.getElementById("scanStatus");
+    if(scanning && status){ status.style.color="var(--ink-soft)"; status.textContent = "Cámara activa — muestra el QR o el rostro de un empleado."; }
+  }
+
+  function markFaceEngineFailed(err){
+    faceEngineReady = false;
+    faceEngineError = err && err.message ? err.message : String(err);
+    console.error("[reconocimiento facial] no se pudo cargar el modelo:", err);
+    const status = document.getElementById("scanStatus");
+    if(scanning && status){ status.style.color="var(--danger)"; status.textContent = "Error IA: " + faceEngineError; }
+  }
+
+  function initFaceEngine(){
+    try{
+      if(typeof Human === "undefined") throw new Error("La librería Human.js no cargó (revisa el <script src> o el bloqueo de red al CDN de cdnjs.cloudflare.com).");
+      human = new Human(buildHumanConfig("webgl"));
+      human.load()
+        .then(()=> human.warmup())
+        .then(markFaceEngineReady)
+        .catch(err=>{
+          console.warn("[reconocimiento facial] falló backend webgl, reintentando con wasm…", err);
+          // En algunos navegadores Android, webgl para TFJS falla por restricciones de GPU/driver.
+          // Reintentamos con el backend wasm, más lento pero mucho más compatible.
+          human = new Human(buildHumanConfig("wasm"));
+          human.load()
+            .then(()=> human.warmup())
+            .then(markFaceEngineReady)
+            .catch(markFaceEngineFailed);
+        });
+    }catch(err){
+      human = null;
+      markFaceEngineFailed(err);
+    }
+  }
+  initFaceEngine();
+
+  const refSucursales = db.ref("sucursales");
+  const refHorarios   = db.ref("horarios");
+  const refEmpleados  = db.ref("empleados");
+  const refRegistros  = db.ref("registros");
+
+  db.ref(".info/connected").on("value", snap=>{
+    const dot = document.getElementById("connDot");
+    const txt = document.getElementById("connText");
+    if(snap.val()===true){ dot.className="dot on"; txt.textContent="Conectado"; }
+    else { dot.className="dot off"; txt.textContent="Sin conexión"; }
+  });
+
+  /* ---------------- Nav ---------------- */
+  document.querySelectorAll(".nav-item").forEach(item=>{
+    item.addEventListener("click", ()=>{
+      document.querySelectorAll(".nav-item").forEach(i=>i.classList.remove("active"));
+      document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+      item.classList.add("active");
+      document.getElementById("view-"+item.dataset.view).classList.add("active");
+      if(item.dataset.view !== "registro"){ stopCamera(); }
+    });
+  });
+
+  /* ---------------- Utilidades ---------------- */
+  const PALETTE = ["#17E0C3","#FFB13D","#FF5C6C","#7C9CFF","#B98BFF","#4FD07C"];
+  function colorFor(str){
+    let h=0; for(let i=0;i<str.length;i++){ h = (h*31 + str.charCodeAt(i)) >>> 0; }
+    return PALETTE[h % PALETTE.length];
+  }
+  function initials(name){
+    return name.trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()||"").join("");
+  }
+  function pad(n){ return n<10 ? "0"+n : ""+n; }
+  function formatHora(d){ return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds()); }
+  function formatFecha(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+  function escapeHtml(s){ return (s||"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+  /* ---------------- Estado local ---------------- */
+  let sucursalesCache = {};
+  let empleadosCache = {};
+  let registrosCache = {};
+  let fotoBase64 = "";
+  let faceDescriptorTemp = null;
+
+  /* ================= PARTICIONES: Sucursales ================= */
+  document.getElementById("btnAddSucursal").addEventListener("click", ()=>{
+    const inp = document.getElementById("inpSucursal");
+    const nombre = inp.value.trim();
+    if(!nombre) return;
+    refSucursales.push({ nombre, creada: Date.now() });
+    inp.value = "";
+  });
+
+  refSucursales.on("value", snap=>{
+    sucursalesCache = snap.val() || {};
+    const list = document.getElementById("listSucursales");
+    const select = document.getElementById("inpSucursalSelect");
+    const filtSel = document.getElementById("filtSucursal");
+    const keys = Object.keys(sucursalesCache);
+
+    if(keys.length===0){
+      list.innerHTML = '<li class="empty-hint">Aún no hay sucursales registradas.</li>';
+    } else {
+      list.innerHTML = keys.map(k=>{
+        const s = sucursalesCache[k];
+        return `<li class="list-item">
+          <span class="li-main"><span class="swatch" style="background:${colorFor(s.nombre)}"></span>${escapeHtml(s.nombre)}</span>
+          <button class="btn-danger-ghost" data-del-sucursal="${k}" title="Eliminar">✕</button>
+        </li>`;
+      }).join("");
+    }
+
+    const prevSelect = select.value, prevFilt = filtSel.value;
+    select.innerHTML = '<option value="">Selecciona una sucursal…</option>' +
+      keys.map(k=>`<option value="${k}">${escapeHtml(sucursalesCache[k].nombre)}</option>`).join("");
+    filtSel.innerHTML = '<option value="">Todas</option>' +
+      keys.map(k=>`<option value="${k}">${escapeHtml(sucursalesCache[k].nombre)}</option>`).join("");
+    if(keys.includes(prevSelect)) select.value = prevSelect;
+    if(keys.includes(prevFilt)) filtSel.value = prevFilt;
+
+    list.querySelectorAll("[data-del-sucursal]").forEach(btn=>{
+      btn.addEventListener("click", ()=> refSucursales.child(btn.dataset.delSucursal).remove());
+    });
+  });
+
+  /* ================= PARTICIONES: Horarios ================= */
+  document.getElementById("btnAddHorario").addEventListener("click", ()=>{
+    const nombre = document.getElementById("inpTurno").value.trim() || "Turno";
+    const entrada = document.getElementById("inpEntrada").value;
+    const salida = document.getElementById("inpSalida").value;
+    if(!entrada || !salida){ return; }
+    refHorarios.push({ nombre, entrada, salida, creada: Date.now() });
+    document.getElementById("inpTurno").value = "";
+    document.getElementById("inpEntrada").value = "";
+    document.getElementById("inpSalida").value = "";
+  });
+
+  refHorarios.on("value", snap=>{
+    const data = snap.val() || {};
+    const list = document.getElementById("listHorarios");
+    const keys = Object.keys(data);
+    if(keys.length===0){
+      list.innerHTML = '<li class="empty-hint">Aún no hay horarios registrados.</li>';
+      return;
+    }
+    list.innerHTML = keys.map(k=>{
+      const h = data[k];
+      return `<li class="list-item">
+        <span><span class="li-main">${escapeHtml(h.nombre)}</span><br><span class="li-sub">${h.entrada} — ${h.salida}</span></span>
+        <button class="btn-danger-ghost" data-del-horario="${k}" title="Eliminar">✕</button>
+      </li>`;
+    }).join("");
+    list.querySelectorAll("[data-del-horario]").forEach(btn=>{
+      btn.addEventListener("click", ()=> refHorarios.child(btn.dataset.delHorario).remove());
+    });
+  });
+
+  /* ================= AGREGAR: Foto ================= */
+  document.getElementById("uploadBox").addEventListener("click", ()=> document.getElementById("inpFoto").click());
+  document.getElementById("inpFoto").addEventListener("change", (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev)=>{
+      const img = new Image();
+      img.onload = ()=>{
+        const MAX = 340;
+        let w = img.width, h = img.height;
+        if(w > h){ if(w>MAX){ h = h*(MAX/w); w = MAX; } }
+        else { if(h>MAX){ w = w*(MAX/h); h = MAX; } }
+        const canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d").drawImage(img,0,0,w,h);
+        fotoBase64 = canvas.toDataURL("image/jpeg", 0.72);
+        const prev = document.getElementById("avatarPreview");
+        prev.src = fotoBase64; prev.style.display = "block";
+        document.getElementById("avatarPh").style.display = "none";
+
+        faceDescriptorTemp = null;
+        const hint = document.getElementById("faceHint");
+        hint.className = "face-hint";
+        if(!faceEngineReady){
+          hint.textContent = "";
+        } else {
+          hint.className = "face-hint";
+          hint.textContent = "Analizando rostro…";
+          human.detect(canvas).then(result=>{
+            if(result.face && result.face.length>0 && result.face[0].embedding){
+              faceDescriptorTemp = Array.from(result.face[0].embedding);
+              hint.className = "face-hint ok";
+              hint.textContent = "✓ Rostro detectado — disponible para reconocimiento facial.";
+            } else {
+              hint.className = "face-hint bad";
+              hint.textContent = "No se detectó un rostro claro en la foto. El empleado solo podrá registrarse por QR.";
+            }
+          }).catch(()=>{
+            hint.className = "face-hint bad";
+            hint.textContent = "No se pudo analizar el rostro. El empleado solo podrá registrarse por QR.";
+          });
+        }
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  /* ================= AGREGAR: Registrar empleado ================= */
+  document.getElementById("btnAddEmpleado").addEventListener("click", ()=>{
+    const nombre = document.getElementById("inpNombre").value.trim();
+    const sucursalId = document.getElementById("inpSucursalSelect").value;
+    const status = document.getElementById("agregarStatus");
+
+    if(!nombre || !sucursalId || !fotoBase64){
+      status.style.color = "var(--danger)";
+      status.textContent = "Completa nombre, sucursal y fotografía antes de continuar.";
+      return;
+    }
+    const sucursalNombre = sucursalesCache[sucursalId]?.nombre || "—";
+    const newRef = refEmpleados.push();
+    const empleado = { nombre, sucursalId, sucursalNombre, foto: fotoBase64, creado: Date.now() };
+    if(faceDescriptorTemp) empleado.embedding = faceDescriptorTemp;
+    newRef.set(empleado).then(()=>{
+      status.style.color = "var(--accent)";
+      status.textContent = faceDescriptorTemp
+        ? "Empleado registrado. Credencial generada abajo (QR + reconocimiento facial activos)."
+        : "Empleado registrado. Credencial generada abajo (solo QR, sin rostro detectado).";
+      renderBadge(newRef.key, empleado, true);
+      document.getElementById("inpNombre").value = "";
+      document.getElementById("inpSucursalSelect").value = "";
+      fotoBase64 = "";
+      faceDescriptorTemp = null;
+      document.getElementById("faceHint").textContent = "";
+      document.getElementById("avatarPreview").style.display = "none";
+      document.getElementById("avatarPh").style.display = "flex";
+      document.getElementById("inpFoto").value = "";
+    }).catch(err=>{
+      status.style.color = "var(--danger)";
+      status.textContent = "Error al guardar: " + err.message;
+    });
+  });
+
+  function renderBadge(id, empleado, withDownload){
+    const container = document.getElementById("badgeContainer");
+    const color = colorFor(empleado.sucursalNombre);
+    container.innerHTML = `
+      <div class="badge" style="--stripe:${color}">
+        <div class="badge-top">
+          ${empleado.foto ? `<img class="badge-photo" src="${empleado.foto}">` : `<div class="badge-photo-ph">${initials(empleado.nombre)}</div>`}
+          <div>
+            <div class="badge-name">${escapeHtml(empleado.nombre)}</div>
+            <div class="badge-suc">${escapeHtml(empleado.sucursalNombre)}</div>
+          </div>
+        </div>
+        <div class="perf">${Array(18).fill('<span></span>').join("")}</div>
+        <div class="badge-qr" id="qrBox"></div>
+        <div class="badge-id">ID ${id}</div>
+      </div>`;
+    const qrBox = document.getElementById("qrBox");
+    new QRCode(qrBox, { text: id, width: 150, height: 150, colorDark:"#0D1320", colorLight:"#ffffff", correctLevel: QRCode.CorrectLevel.M });
+
+    const dlBtn = document.getElementById("btnDownloadQR");
+    if(withDownload){
+      dlBtn.style.display = "block";
+      dlBtn.onclick = ()=>{
+        setTimeout(()=>{
+          const canvas = qrBox.querySelector("canvas");
+          const img = qrBox.querySelector("img");
+          const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : null);
+          if(!dataUrl) return;
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = "qr-" + empleado.nombre.replace(/\s+/g,"_") + ".png";
+          a.click();
+        }, 50);
+      };
+    } else {
+      dlBtn.style.display = "none";
+    }
+  }
+
+  refEmpleados.on("value", snap=>{
+    empleadosCache = snap.val() || {};
+    const list = document.getElementById("listEmpleados");
+    const keys = Object.keys(empleadosCache);
+    document.getElementById("statEmpleados").textContent = keys.length;
+    if(keys.length===0){
+      list.innerHTML = '<li class="empty-hint">Aún no hay empleados registrados.</li>';
+      return;
+    }
+    list.innerHTML = keys.slice().reverse().map(k=>{
+      const e = empleadosCache[k];
+      const photoHtml = e.foto ? `<img class="t-photo" src="${e.foto}" style="border-radius:50%;">` : `<div class="t-photo-ph" style="border-radius:50%;">${initials(e.nombre)}</div>`;
+      return `<li class="list-item">
+        <span class="li-main" style="display:flex;align-items:center;gap:10px;">
+          ${photoHtml}
+          <span>${escapeHtml(e.nombre)}<br><span class="li-sub"><span class="swatch" style="background:${colorFor(e.sucursalNombre)}"></span>${escapeHtml(e.sucursalNombre)}</span></span>
+        </span>
+        <button class="btn-danger-ghost" data-del-empleado="${k}" title="Eliminar">✕</button>
+      </li>`;
+    }).join("");
+    list.querySelectorAll("[data-del-empleado]").forEach(btn=>{
+      btn.addEventListener("click", ()=> refEmpleados.child(btn.dataset.delEmpleado).remove());
+    });
+  });
+
+  /* ================= REGISTRO: Cámara + QR + Rostro ================= */
+  let stream = null;
+  let scanning = false;
+  let lastScan = {}; // empleadoId -> timestamp (cooldown), compartido entre QR y rostro
+  const COOLDOWN_MS = 60000;
+  const video = document.getElementById("video");
+  const hiddenCanvas = document.createElement("canvas");
+  const hiddenCtx = hiddenCanvas.getContext("2d", { willReadFrequently: true });
+  const overlayCanvas = document.getElementById("overlayCanvas");
+  const overlayCtx = overlayCanvas.getContext("2d");
+  let faceLoopTimer = null;
+  let faceBusy = false;
+  const FACE_INTERVAL_MS = 450; // frecuencia de análisis facial (más lento que el QR por costo de cómputo)
+
+  document.getElementById("btnStartCam").addEventListener("click", startCamera);
+  document.getElementById("btnStopCam").addEventListener("click", stopCamera);
+
+  async function startCamera(){
+    const status = document.getElementById("scanStatus");
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "user" } } });
+      video.srcObject = stream;
+      await video.play();
+      document.getElementById("camIdle").style.display = "none";
+      document.getElementById("camWrap").classList.add("scanning");
+      document.getElementById("btnStartCam").style.display = "none";
+      document.getElementById("btnStopCam").style.display = "inline-block";
+
+      if(faceEngineError && document.getElementById("toggleFace").checked){
+        status.style.color = "var(--danger)";
+        status.textContent = "Error IA: " + faceEngineError;
+      } else if(!faceEngineReady && document.getElementById("toggleFace").checked){
+        status.textContent = "Cámara activa — cargando motor de reconocimiento facial…";
+      } else {
+        status.textContent = "Cámara activa — muestra el QR o el rostro de un empleado.";
+      }
+
+      scanning = true;
+      requestAnimationFrame(scanLoop);
+      faceLoopTimer = setInterval(faceLoop, FACE_INTERVAL_MS);
+    }catch(err){
+      status.style.color = "var(--danger)";
+      status.textContent = "No se pudo activar la cámara: " + err.message;
+    }
+  }
+
+  function stopCamera(){
+    scanning = false;
+    faceLoopErrorLogged = false;
+    faceLoopFrameCount = 0;
+    if(faceLoopTimer){ clearInterval(faceLoopTimer); faceLoopTimer = null; }
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    video.srcObject = null;
+    overlayCtx.clearRect(0,0,overlayCanvas.width,overlayCanvas.height);
+    document.getElementById("camIdle").style.display = "flex";
+    document.getElementById("camWrap").classList.remove("scanning");
+    document.getElementById("btnStartCam").style.display = "inline-block";
+    document.getElementById("btnStopCam").style.display = "none";
+    document.getElementById("scanStatus").style.color = "var(--ink-soft)";
+    document.getElementById("scanStatus").textContent = "Muestra el QR de un empleado o su rostro frente a la cámara.";
+  }
+
+  /* ---- Lazo de escaneo de QR (rápido, cada frame) ---- */
+  function scanLoop(){
+    if(!scanning) return;
+    if(document.getElementById("toggleQR").checked && video.readyState === video.HAVE_ENOUGH_DATA){
+      hiddenCanvas.width = video.videoWidth;
+      hiddenCanvas.height = video.videoHeight;
+      hiddenCtx.drawImage(video, 0, 0, hiddenCanvas.width, hiddenCanvas.height);
+      const imageData = hiddenCtx.getImageData(0, 0, hiddenCanvas.width, hiddenCanvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: "dontInvert" });
+      if(code && code.data){
+        const empleado = empleadosCache[code.data.trim()];
+        if(empleado) registrarAcceso(code.data.trim(), empleado, "QR");
+        else showResult(false, null, "El código QR no corresponde a ningún empleado registrado.");
+      }
+    }
+    requestAnimationFrame(scanLoop);
+  }
+
+  /* ---- Lazo de detección/reconocimiento facial (más lento, usa IA) ---- */
+  let faceLoopErrorLogged = false; // para no inundar la consola con el mismo error cientos de veces por segundo
+  let faceLoopFrameCount = 0;
+
+  async function faceLoop(){
+    if(!scanning || !human) return;
+    if(!document.getElementById("toggleFace").checked){
+      overlayCtx.clearRect(0,0,overlayCanvas.width,overlayCanvas.height);
+      return;
+    }
+    if(faceEngineError){
+      return; // ya se avisó en pantalla al activar la cámara; no tiene caso reintentar detect()
+    }
+    if(!faceEngineReady || faceBusy) return;
+    if(video.readyState !== video.HAVE_ENOUGH_DATA) return;
+
+    faceBusy = true;
+    try{
+      const result = await human.detect(video);
+      faceLoopFrameCount++;
+      drawFaceOverlay(result.face);
+
+      if(result.face && result.face.length>0 && result.face[0].embedding){
+        const descriptor = result.face[0].embedding;
+        const known = Object.keys(empleadosCache).filter(k=>empleadosCache[k].embedding);
+        if(known.length>0){
+          let best = { key:null, similarity:0 };
+          known.forEach(k=>{
+            const sim = human.match.similarity(descriptor, empleadosCache[k].embedding);
+            if(sim > best.similarity) best = { key:k, similarity:sim };
+          });
+          console.log("[reconocimiento facial] mejor coincidencia:", best.key, "similitud:", best.similarity.toFixed(3));
+          if(best.key && best.similarity >= FACE_MATCH_THRESHOLD){
+            registrarAcceso(best.key, empleadosCache[best.key], "Rostro");
+          } else {
+            document.getElementById("scanStatus").textContent = "Rostro detectado, sin coincidencia registrada.";
+          }
+        } else {
+          document.getElementById("scanStatus").textContent = "Rostro detectado — no hay empleados con reconocimiento facial habilitado.";
+        }
+      } else if(faceLoopFrameCount % 10 === 0){
+        // cada ~10 frames analizados sin rostro, lo dejamos en consola para depurar sin saturar
+        console.log("[reconocimiento facial] frame analizado, ningún rostro detectado");
+      }
+    }catch(err){
+      if(!faceLoopErrorLogged){
+        faceLoopErrorLogged = true;
+        console.error("[reconocimiento facial] error en human.detect():", err);
+        document.getElementById("scanStatus").textContent = "Error en el análisis facial (ver consola). El QR sigue funcionando.";
+        document.getElementById("scanStatus").style.color = "var(--danger)";
+      }
+    }
+    faceBusy = false;
+  }
+
+  function drawFaceOverlay(faces){
+    // El <video> usa object-fit:cover, así que su parte visible recorta el stream original.
+    // Dibujamos el canvas al tamaño real del contenedor (no al tamaño nativo del video)
+    // y transformamos las coordenadas del rostro para que coincidan con lo que realmente se ve en pantalla.
+    const rect = video.getBoundingClientRect();
+    overlayCanvas.width = rect.width;
+    overlayCanvas.height = rect.height;
+    overlayCtx.clearRect(0,0,overlayCanvas.width,overlayCanvas.height);
+    if(!faces || faces.length===0) return;
+
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if(!vw || !vh) return;
+
+    const scale = Math.max(overlayCanvas.width / vw, overlayCanvas.height / vh);
+    const offsetX = (overlayCanvas.width  - vw*scale) / 2;
+    const offsetY = (overlayCanvas.height - vh*scale) / 2;
+
+    overlayCtx.strokeStyle = "#17E0C3";
+    overlayCtx.lineWidth = Math.max(2, overlayCanvas.width/220);
+    overlayCtx.font = (overlayCanvas.width/26) + "px monospace";
+    overlayCtx.fillStyle = "#17E0C3";
+    faces.forEach(f=>{
+      if(!f.box) return;
+      const [bx,by,bw,bh] = f.box;
+      const x = bx*scale + offsetX, y = by*scale + offsetY, w = bw*scale, h = bh*scale;
+      overlayCtx.strokeRect(x,y,w,h);
+      overlayCtx.fillText("rostro", x, y>18 ? y-6 : y+h+16);
+    });
+  }
+
+  /* ---- Registro compartido (QR o Rostro) ---- */
+  function registrarAcceso(empleadoId, empleado, metodo){
+    const status = document.getElementById("scanStatus");
+    const now = Date.now();
+    if(lastScan[empleadoId] && (now - lastScan[empleadoId]) < COOLDOWN_MS){
+      status.textContent = "Ya se registró el acceso de " + empleado.nombre + " hace unos segundos.";
+      return;
+    }
+    lastScan[empleadoId] = now;
+
+    const d = new Date();
+    const registro = {
+      empleadoId,
+      nombre: empleado.nombre,
+      sucursalId: empleado.sucursalId,
+      sucursal: empleado.sucursalNombre,
+      foto: empleado.foto || "",
+      hora: formatHora(d),
+      fecha: formatFecha(d),
+      metodo: metodo,
+      timestamp: now
+    };
+    refRegistros.push(registro);
+    showResult(true, empleado, null, registro.hora, metodo);
+  }
+
+  function showResult(ok, empleado, errorMsg, hora, metodo){
+    const panel = document.getElementById("resultPanel");
+    panel.classList.add("show");
+    if(ok){
+      panel.classList.remove("result-error");
+      panel.innerHTML = `
+        <div class="result-flex">
+          <div class="result-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7"/></svg></div>
+          ${empleado.foto ? `<img class="result-photo" src="${empleado.foto}">` : `<div class="result-photo" style="display:flex;align-items:center;justify-content:center;background:var(--nav-bg);color:var(--accent);font-family:var(--mono);">${initials(empleado.nombre)}</div>`}
+          <div>
+            <div class="result-name">${escapeHtml(empleado.nombre)}
+              <span class="method-tag ${metodo==='QR'?'qr':'rostro'}">${metodo}</span>
+            </div>
+            <div class="result-meta">${escapeHtml(empleado.sucursalNombre)} · acceso ${hora}</div>
+          </div>
+        </div>`;
+    } else {
+      panel.classList.add("result-error");
+      panel.innerHTML = `
+        <div class="result-flex">
+          <div class="result-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+          <div>
+            <div class="result-name">QR no reconocido</div>
+            <div class="result-meta">${escapeHtml(errorMsg)}</div>
+          </div>
+        </div>`;
+    }
+  }
+
+  /* ================= CONCENTRADO ================= */
+  refRegistros.on("value", snap=>{
+    registrosCache = snap.val() || {};
+    document.getElementById("statTotal").textContent = Object.keys(registrosCache).length;
+    const hoy = formatFecha(new Date());
+    const countHoy = Object.values(registrosCache).filter(r=>r.fecha===hoy).length;
+    document.getElementById("statHoy").textContent = countHoy;
+    renderConcentrado();
+  });
+
+  ["filtSucursal","filtFecha","filtNombre"].forEach(id=>{
+    document.getElementById(id).addEventListener("input", renderConcentrado);
+    document.getElementById(id).addEventListener("change", renderConcentrado);
+  });
+  document.getElementById("btnLimpiarFiltros").addEventListener("click", ()=>{
+    document.getElementById("filtSucursal").value = "";
+    document.getElementById("filtFecha").value = "";
+    document.getElementById("filtNombre").value = "";
+    renderConcentrado();
+  });
+
+  function renderConcentrado(){
+    const fSuc = document.getElementById("filtSucursal").value;
+    const fFecha = document.getElementById("filtFecha").value;
+    const fNombre = document.getElementById("filtNombre").value.trim().toLowerCase();
+
+    let rows = Object.values(registrosCache);
+    if(fSuc) rows = rows.filter(r=>r.sucursalId===fSuc);
+    if(fFecha) rows = rows.filter(r=>r.fecha===fFecha);
+    if(fNombre) rows = rows.filter(r=>r.nombre.toLowerCase().includes(fNombre));
+    rows.sort((a,b)=>b.timestamp-a.timestamp);
+
+    const tbody = document.getElementById("tblConcentrado");
+    if(rows.length===0){
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-hint">No hay registros que coincidan con los filtros.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r=>{
+      const photo = r.foto ? `<img class="t-photo" src="${r.foto}">` : `<div class="t-photo-ph">${initials(r.nombre)}</div>`;
+      const metodo = r.metodo || "QR";
+      return `<tr>
+        <td>${photo}</td>
+        <td>${escapeHtml(r.nombre)}</td>
+        <td><span class="tag"><span class="swatch" style="background:${colorFor(r.sucursal)}"></span>${escapeHtml(r.sucursal)}</span></td>
+        <td>${r.fecha}</td>
+        <td class="hora-cell">${r.hora}</td>
+        <td><span class="method-tag ${metodo==='QR'?'qr':'rostro'}">${metodo}</span></td>
+      </tr>`;
+    }).join("");
+  }
+
+  document.getElementById("btnExportCSV").addEventListener("click", ()=>{
+    const fSuc = document.getElementById("filtSucursal").value;
+    const fFecha = document.getElementById("filtFecha").value;
+    const fNombre = document.getElementById("filtNombre").value.trim().toLowerCase();
+    let rows = Object.values(registrosCache);
+    if(fSuc) rows = rows.filter(r=>r.sucursalId===fSuc);
+    if(fFecha) rows = rows.filter(r=>r.fecha===fFecha);
+    if(fNombre) rows = rows.filter(r=>r.nombre.toLowerCase().includes(fNombre));
+    rows.sort((a,b)=>b.timestamp-a.timestamp);
+
+    let csv = "Nombre,Sucursal,Fecha,Hora de acceso,Metodo\n";
+    rows.forEach(r=>{
+      csv += `"${r.nombre.replace(/"/g,'""')}","${r.sucursal.replace(/"/g,'""')}",${r.fecha},${r.hora},${r.metodo||"QR"}\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "concentrado_accesos.csv";
+    a.click();
+  });
+
+})();
+</script>
+</body>
+</html>
